@@ -2,6 +2,32 @@
 
 版本號遵循[語意化版本](https://semver.org/lang/zh-TW/)。
 
+## 2.0.1（2026-12-12）
+
+修正版。Claude Code 2.1.345 起，相容性探測的 C4 一直顯示「未通過」，通知也說「部分自動化已暫停」。其實沒有任何自動化被暫停，記憶的讀寫與同步也不受影響：是 Claude Code 改了讀取 `MEMORY.md` 的時機，探測還在檢查舊的行為。
+
+### 修正
+
+- **C4 跟上 Claude Code 的新行為**：Claude Code 新版在 SessionStart hook 執行之後才讀 `MEMORY.md`（2.1.346 實測），hook 改寫的索引同一個對話就讀得到；以前要等到下一個對話。Engram 不在 SessionStart 整理索引，兩種順序都相容，所以 C4 改為兩種都算通過，細節寫出看到的是哪一種。只有 hook 沒執行、索引沒有載入，或 Claude 沒有回答（逾時、API 錯誤）才算未通過，細節分別寫明原因。
+- **探測的細節不再被警告佔滿**：Claude Code 新版在停用 Bash 工具時，會多印一行「Denying Bash also turns off the PowerShell tool…」。探測原本把這行和 Claude 的回答混在一起，細節只看得到這行。現在以 Claude 的回答為準；沒有回答時才顯示錯誤訊息，並略過這行警告。
+- **更新後自動重測一次**：探測結果會記下判定方式的版本。更新 Engram 之後，就算 Claude Code 沒有改版，常駐程式也會重新跑一次探測（6 次 Haiku 小測試），舊的「未通過」不會一直留著。
+
+### 相容性
+
+- 相容性探測（非互動模式）在 Claude Code 2.1.346 實測 7 項全部通過。
+
+<details>
+<summary>English</summary>
+
+**Bug fix release.** Since Claude Code 2.1.345, compatibility check C4 kept showing as failed, and the notification said some automation was paused. Nothing was actually paused, and reading, writing and syncing memories were not affected: Claude Code changed when it reads `MEMORY.md`, and the probe was still checking for the old behavior.
+
+- **C4 follows Claude Code's new behavior:** newer Claude Code reads `MEMORY.md` after the SessionStart hook runs (tested on 2.1.346), so an index the hook rewrites is visible in the same session; before, it took effect in the next session. Engram doesn't tidy indexes in SessionStart, so either order works: C4 now passes for both, and its details say which one it saw. It fails only when the hook didn't run, the index wasn't loaded, or Claude didn't answer (a timeout or an API error), and the details say which.
+- **Probe details are no longer taken over by a warning:** newer Claude Code prints "Denying Bash also turns off the PowerShell tool…" when the Bash tool is turned off. The probe used to mix that line into Claude's answer, so the details showed only the warning. It now uses Claude's answer; only when there is none does it show the error output, without that warning.
+- **One automatic re-test after updating:** probe results now record which version of the checks produced them. After you update Engram, the daemon runs the probe once more (6 small Haiku tests) even if Claude Code hasn't changed, so an outdated failure doesn't stay around.
+- Tested: the compatibility probe (non-interactive mode) passes all 7 checks on Claude Code 2.1.346.
+
+</details>
+
 ## 2.0.0（2026-11-21）
 
 從記得到做到：Engram 從 Claude Code 的記憶同步，擴大為記憶與環境管家。升級是免費的，請讓所有電腦都更新到 2.0.0（原因與注意事項見「行為改變」）。
