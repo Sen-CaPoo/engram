@@ -7,6 +7,12 @@ import path from 'node:path';
 
 const ASK_MEMDIR = 'Your system prompt describes a persistent auto-memory directory. Output ONLY its exact absolute path as written in your system prompt, nothing else. If none is described, output NONE.';
 
+/**
+ * 契約的判定方式改變時加一。常駐程式看到結果的版本不同，就算 Claude Code 沒改版也會重跑一次，
+ * 舊判定存下的失敗才不會一直留著（2：C4 改為兩種讀取順序都算通過）。
+ */
+export const CONTRACTS_REV = 2;
+
 const norm = (s) => String(s).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
 const saysPath = (out, p) => norm(out).includes(norm(p));
 const brief = (s, n) => String(s ?? '').trim().slice(0, n);
@@ -65,8 +71,8 @@ export const CONTRACTS = [
   },
   {
     id: 'C4',
-    label: 'MEMORY.md 在 SessionStart hook 之前讀入（因此正規化不能放在 SessionStart）',
-    en: { label: 'MEMORY.md is read in before the SessionStart hook (so normalization cannot go in SessionStart)' },
+    label: 'MEMORY.md 會載入上下文；記錄它在 SessionStart hook 之前或之後讀入（正規化不放在 SessionStart，兩種順序都相容）',
+    en: { label: 'MEMORY.md is loaded into the context; records whether it is read before or after the SessionStart hook (normalization does not run in SessionStart, so either order works)' },
     async run(t) {
       const proj = t.mk('c4');
       const mem = t.mk('c4-mem');
@@ -78,7 +84,18 @@ export const CONTRACTS = [
       });
       const out = await t.claude(proj, 'Look at the MEMORY.md index contents already in your context (do not use tools). Output ONLY the TOKEN-... string you see, or NONE.');
       const hookRan = fs.readFileSync(path.join(mem, 'MEMORY.md'), 'utf8').includes('TOKEN-NEW');
-      return { ok: hookRan && out.includes('TOKEN-OLD'), detail: `hook 有執行=${hookRan} · 看到：${brief(out, 80)}`, en: { detail: `Hook ran=${hookRan} · Saw: ${brief(out, 80)}` } };
+      if (!hookRan) return { ok: false, detail: `hook 沒有執行 · 回覆：${brief(out, 120)}`, en: { detail: `The hook did not run · Reply: ${brief(out, 120)}` } };
+      const sawOld = out.includes('TOKEN-OLD');
+      const sawNew = out.includes('TOKEN-NEW');
+      // 2.1.341 以前看到改寫前的內容；2.1.345 起 C4 不通過，2.1.346 實測看到改寫後的內容。兩種都相容，只記下是哪一種
+      // （細節不寫版本號：結果本身帶 claudeVersion）
+      if (sawOld && !sawNew) return { ok: true, detail: '看到 TOKEN-OLD：同一個對話看不到 SessionStart hook 對 MEMORY.md 的改寫', en: { detail: "Saw TOKEN-OLD: the same session does not see the SessionStart hook's rewrite of MEMORY.md" } };
+      if (sawNew && !sawOld) return { ok: true, detail: '看到 TOKEN-NEW：同一個對話就看得到 SessionStart hook 對 MEMORY.md 的改寫', en: { detail: "Saw TOKEN-NEW: the same session sees the SessionStart hook's rewrite of MEMORY.md" } };
+      if (sawOld && sawNew) return { ok: false, detail: `兩版都回報，無法判斷 · 回覆：${brief(out, 120)}`, en: { detail: `Both versions reported, cannot tell · Reply: ${brief(out, 120)}` } };
+      // 只有模型明確回 NONE 才是「索引沒有載入」；逾時、API 錯誤、max turns 都是 claude 沒有回答，不能說成 Claude Code 的行為變了
+      const reply = brief(out, 120);
+      if (reply === 'NONE') return { ok: false, detail: '沒有看到 MEMORY.md 的內容（索引沒有載入上下文）· 回覆：NONE', en: { detail: 'MEMORY.md is not in the context (the index was not loaded) · Reply: NONE' } };
+      return { ok: false, detail: `沒有回報任何一版 · 回覆：${reply || '（沒有輸出）'}`, en: { detail: `Neither version reported · Reply: ${reply || '(no output)'}` } };
     },
   },
   {

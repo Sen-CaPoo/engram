@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Engram 憶跡的 Claude Code 外掛：記憶與環境管家 / The Engram plugin for Claude Code: your memory and environment steward",
-    "version": "2.0.0"
+    "version": "2.0.1"
   },
   "plugins": [
     {

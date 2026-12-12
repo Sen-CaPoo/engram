@@ -7,6 +7,7 @@ import { createJobs, detectClockJump, lastDailySlot, nextDailySlot, TICK_MS } fr
 import { createPendingBinder, pendingBindings } from '../../src/agent/pending.mjs';
 import { CliError } from '../../src/cli/errors.mjs';
 import { createLogger, readLogs } from '../../src/cli/log.mjs';
+import { CONTRACTS_REV } from '../../src/cli/probe/contracts.mjs';
 import { PAUSE_ON_FAIL, claudeArgs, pausedFrom } from '../../src/cli/probe/index.mjs';
 import { createFakeEngine } from './fake-engine.mjs';
 import { mkTmp, rmTmp, useHomes } from './helpers.mjs';
@@ -49,7 +50,7 @@ function setup({ fresh = true, eg = createFakeEngine({ home: paths.home }), prob
     events: { emit: (name, data) => emitted.push({ name, data }) },
     log: createLogger(paths.logs, 'agent'),
     notifier: { notify: async (n) => notified.push(n) },
-    runProbe: async () => ({ at: new Date(now).toISOString(), claudeVersion: '2.1.307', ok: false, checks: [{ id: 'C3', label: 'junction', ok: false, detail: 'x' }] }),
+    runProbe: async () => ({ at: new Date(now).toISOString(), claudeVersion: '2.1.307', ok: false, checks: [{ id: 'C3', label: 'junction', ok: false, detail: 'x' }], rev: CONTRACTS_REV }),
     detectVersion: async () => '2.1.306',
     now: () => now,
     ...(isIdle ? { isIdle } : {}),
@@ -238,9 +239,14 @@ describe('執行結果與通知', () => {
   test('R-49：只在目前版本還沒有探測結果時執行，不每天重跑', async () => {
     const probeJob = (jobs) => jobs.list().find((j) => j.id === 'probe');
     // 目前版本已有結果：沒有下次時間（依事件觸發）
-    const same = setup({ probe: { claudeVersion: '2.1.306', ok: true, checks: [] } });
+    const same = setup({ probe: { claudeVersion: '2.1.306', ok: true, checks: [], rev: CONTRACTS_REV } });
     same.advance(3 * 24 * 3600_000);
     assert.equal(probeJob(same.jobs).nextRunAt, null);
+    // 版本相同、但結果是舊的契約判定存的（沒有 rev 或 rev 不同，例如更新 Engram 後）：重跑；剛失敗過則至少隔一小時
+    for (const rev of [undefined, CONTRACTS_REV - 1]) {
+      const stale = setup({ probe: { claudeVersion: '2.1.306', ok: false, checks: [{ id: 'C4', ok: false }], rev } });
+      assert.equal(Date.parse(probeJob(stale.jobs).nextRunAt), T0 + 3600_000, `rev=${rev}`);
+    }
     // 結果是舊版本的（例如改版後）：立即執行；剛失敗過則至少隔一小時
     const old = setup({ probe: { claudeVersion: '2.1.305', ok: true, checks: [] } });
     assert.equal(Date.parse(probeJob(old.jobs).nextRunAt), T0 + 3600_000);

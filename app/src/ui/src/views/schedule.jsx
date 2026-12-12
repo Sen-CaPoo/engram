@@ -75,7 +75,7 @@ export function Schedule() {
         </div>
       </Section>
 
-      <Section title={t('相容性探測')} sub={t('Engram 依賴、但官方文件沒有寫明的 Claude Code 行為。版本變更時自動重測')}>
+      <Section title={t('相容性探測')} sub={t('Engram 依賴、但官方文件沒有寫明的 Claude Code 行為。Claude Code 改版，或 Engram 更新改變了判定方式時自動重測')}>
         <div class="rows">
           {(a.probe?.checks || []).map((c) => (
             <div class="row" key={c.id} style={{ cursor: 'default', gridTemplateColumns: 'auto 44px minmax(0,1fr)' }}>

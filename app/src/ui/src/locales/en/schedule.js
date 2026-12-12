@@ -30,7 +30,7 @@ export default {
   '{when} · {n} 秒': '{when} · {n} s',
   '尚未執行': 'Not run yet',
   '立即執行': 'Run now',
-  'Engram 依賴、但官方文件沒有寫明的 Claude Code 行為。版本變更時自動重測': 'Claude Code behaviors that Engram relies on but the official docs do not document. Re-tested automatically when the version changes',
+  'Engram 依賴、但官方文件沒有寫明的 Claude Code 行為。Claude Code 改版，或 Engram 更新改變了判定方式時自動重測': 'Claude Code behaviors that Engram relies on but the official docs do not document. Re-tested automatically when Claude Code is updated or an Engram update changes how they are judged',
   '日誌': 'Logs',
   '保留 14 天': 'Kept for 14 days',
   '等級': 'Level',

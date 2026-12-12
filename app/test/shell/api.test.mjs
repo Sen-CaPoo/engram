@@ -10,6 +10,7 @@ import { createAgentInfo } from '../../src/agent/info.mjs';
 import { createJobs } from '../../src/agent/jobs.mjs';
 import { createAgentServer } from '../../src/agent/server.mjs';
 import { createLogger } from '../../src/cli/log.mjs';
+import { CONTRACTS_REV } from '../../src/cli/probe/contracts.mjs';
 import { createFakeEngine } from './fake-engine.mjs';
 import { mkTmp, request, rmTmp, useHomes } from './helpers.mjs';
 
@@ -34,7 +35,7 @@ before(async () => {
   jobs = createJobs({
     eg, paths, events, log,
     notifier: { notify: async () => true },
-    runProbe: async () => ({ at: new Date().toISOString(), claudeVersion: '2.1.306', ok: true, checks: [] }),
+    runProbe: async () => ({ at: new Date().toISOString(), claudeVersion: '2.1.306', ok: true, checks: [], rev: CONTRACTS_REV }),
     detectVersion: async () => '2.1.306',
   });
   const info = createAgentInfo({
