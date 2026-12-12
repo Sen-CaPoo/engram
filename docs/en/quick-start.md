@@ -97,7 +97,7 @@ The steps are exactly the same as for the first one: get Engram, double-click `s
 - **Git projects**: as long as the remote is the same, the first time you open Claude Code on this computer it connects automatically.
 - **This computer has old memories too**: import them the same way under **Import memories**; anything identical to the first computer is skipped automatically.
 - **Folders that aren't git repos**: they start out as a new project. On the **Projects** page you can use **Merge into another project** to merge one with the same project from the other computer.
-- **Keep the versions the same**: please run 2.0.0 on all your computers. The new index rules take effect only once every computer is updated; with only one updated, the shared indexes are temporarily written the old way (nothing is lost), and the older computer has to be updated by hand with `git pull` and `engram update`. See the [user guide](user-guide.md#when-only-one-computer-is-updated-and-another-is-still-on-an-older-version).
+- **Keep the versions the same**: please run the same version, 2.0.0 or later, on all your computers. The new index rules take effect only once every computer is updated; with only one updated, the shared indexes are temporarily written the old way (nothing is lost), and the older computer has to be updated by hand with `git pull` and `engram update`. See the [user guide](user-guide.md#when-only-one-computer-is-updated-and-another-is-still-on-an-older-version).
 
 ## 7. Install from the command line
 
