@@ -6,7 +6,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { CliError, toErrorInfoI18n } from '../cli/errors.mjs';
 import { localTime, readJsonSync, writeJsonAtomic } from '../cli/fsutil.mjs';
-import { CONTRACTS } from '../cli/probe/contracts.mjs';
+import { CONTRACTS, CONTRACTS_REV } from '../cli/probe/contracts.mjs';
 import { pausedFrom, userPermissionMode } from '../cli/probe/index.mjs';
 import { isLocked, summarizeSync, summarizeSyncEn, syncFailure } from '../cli/syncresult.mjs';
 import { createPendingBinder, pendingBindings } from './pending.mjs';
@@ -49,7 +49,7 @@ export const JOB_DEFS = Object.freeze({
   sync: { label: '網路同步', schedule: '每 10 分鐘；啟動、睡眠恢復、對話結束時', enabled: true, en: { label: 'Network sync', schedule: 'Every 10 minutes; also at startup, after waking from sleep, and when a conversation ends' } },
   watch: { label: '本機存檔', schedule: 'vault 有變更且安靜 30 秒後', enabled: true, en: { label: 'Local save', schedule: 'After the vault changes and stays quiet for 30 seconds' } },
   health: { label: '健康檢查', schedule: '每天 09:30；錯過時於啟動後補跑', enabled: true, en: { label: 'Health check', schedule: 'Every day at 09:30; runs after startup if it was missed' } },
-  probe: { label: '相容性探測', schedule: 'Claude Code 改版時；會用你的 Claude 額度跑 6 次 Haiku 小測試（約 3 萬 token／次）', enabled: true, en: { label: 'Compatibility probe', schedule: 'When Claude Code is updated; runs 6 small Haiku tests on your Claude quota (about 30k tokens each)' } },
+  probe: { label: '相容性探測', schedule: 'Claude Code 改版時，或 Engram 更新改變了探測的判定方式時；會用你的 Claude 額度跑 6 次 Haiku 小測試（約 3 萬 token／次）', enabled: true, en: { label: 'Compatibility probe', schedule: 'When Claude Code is updated or Engram changes how the probe judges results; runs 6 small Haiku tests on your Claude quota (about 30k tokens each)' } },
   bind: { label: '背景綁定', schedule: '待切換的專案在對話結束 30 分鐘後；權限模式或探測結果改變時重新對齊', enabled: true, en: { label: 'Background binding', schedule: 'For projects waiting to switch, 30 minutes after the conversation ends; realigns when the permission mode or probe result changes' } },
   rename: { label: '撞名資料夾改名', schedule: '每小時；設定為自動時，依命名規則改名沒有對話在使用的撞名資料夾', enabled: true, en: { label: 'Colliding folder rename', schedule: 'Every hour; when set to automatic, renames colliding folders that no conversation is using, by the naming rule' } },
   // S3：git 的自動打包（gc.auto）關掉了，改由這個工作每週打包一次；零散物件太多時提早，在電腦閒置時做
@@ -202,8 +202,9 @@ export function createJobs({ eg, paths, events, log, notifier, runProbe, detectV
         return iso(Number.isFinite(last) && last >= lastDailySlot(t, healthAt()) ? nextDailySlot(t, healthAt()) : t);
       case 'probe':
         // 只在目前的 Claude Code 版本還沒有探測結果時執行（第一次偵測到版本、或改版）；版本沒變，行為就不會變（R-49）。
+        // 契約的判定方式改了（CONTRACTS_REV 不同，例如更新 Engram 後）也重跑一次，舊判定的結果才不會一直留著。
         // 失敗時至少隔一小時才重試，避免每分鐘呼叫 claude
-        if (!state.claudeVersion || state.probe?.claudeVersion === state.claudeVersion) return null;
+        if (!state.claudeVersion || (state.probe?.claudeVersion === state.claudeVersion && state.probe?.rev === CONTRACTS_REV)) return null;
         return iso(Number.isFinite(last) && t - last < HOUR ? last + HOUR : t);
       case 'curate':
         return iso(autopilotRetryAt ?? (Number.isFinite(last) ? last + AUTOPILOT_EVERY_MS : t));

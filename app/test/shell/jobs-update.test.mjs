@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { createJobs, JOB_DEFS, TICK_MS } from '../../src/agent/jobs.mjs';
 import { createLogger, readLogs } from '../../src/cli/log.mjs';
+import { CONTRACTS_REV } from '../../src/cli/probe/contracts.mjs';
 import { createFakeEngine } from './fake-engine.mjs';
 import { mkTmp, rmTmp, useHomes } from './helpers.mjs';
 
@@ -44,7 +45,7 @@ function setup({ results = [], eg = createFakeEngine({ home: paths.home }), isId
     events: { emit() {} },
     log: createLogger(paths.logs, 'agent'),
     notifier: { notify: async (n) => notified.push(n) },
-    runProbe: async () => ({ at: new Date(now).toISOString(), claudeVersion: '2.1.306', ok: true, checks: [] }),
+    runProbe: async () => ({ at: new Date(now).toISOString(), claudeVersion: '2.1.306', ok: true, checks: [], rev: CONTRACTS_REV }),
     detectVersion: async () => '2.1.306',
     settings: { syncEveryMs: () => 10 * MIN, healthAt: () => ({ hour: 9, minute: 30 }), paused: () => paused, writePaused: async () => {} },
     now: () => now,

@@ -1,12 +1,12 @@
 // 相容性探測（R-11）：給 `engram doctor --probe` 與常駐程式的 probe 工作使用。
 // 一律在 os.tmpdir() 的暫存資料夾執行，不碰真實專案；結束時只刪除本次建立的暫存資料夾與對應的編碼資料夾。
-// 回傳格式同 api.js 的 AgentInfo.probe：{ at, claudeVersion, ok, checks: [{ id, label, ok, detail, en: { label, detail } }] }。
+// 回傳格式同 api.js 的 AgentInfo.probe：{ at, claudeVersion, ok, checks: [{ id, label, ok, detail, en: { label, detail } }], rev }。
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { claudeHome as defaultClaudeHome } from '../paths.mjs';
-import { CONTRACTS } from './contracts.mjs';
+import { CONTRACTS, CONTRACTS_REV } from './contracts.mjs';
 
 /**
  * 契約失敗時要暫停的自動化（claude-57 提供的對照表）。沒列出的契約失敗只通知、不暫停。
@@ -56,21 +56,28 @@ export function claudeArgs({ tools = false, mode } = {}) {
   return argv;
 }
 
-/** 真正呼叫 claude 的執行器。不經過 shell（claude 是 .exe）；非同步，不會卡住常駐程式。 */
-export function createClaudeRunner({ timeoutMs = 180_000 } = {}) {
+// 2.1.346 實測：--disallowedTools 含 Bash 時，claude 會在 stderr 印這行提醒。不是錯誤，不能混進回覆，也不能擠掉真正的錯誤訊息
+const KNOWN_NOISE = /^Denying Bash also turns off the PowerShell tool\b.*(?:\r?\n|$)/gm;
+
+/** 探測用的回覆：以 stdout 為準；stdout 沒有內容時才用 stderr（去掉已知的提醒），讓登入失敗之類的錯誤仍看得到。 */
+export const probeOutput = (stdout, stderr) => (stdout.trim() ? stdout : stderr.replace(KNOWN_NOISE, ''));
+
+/** 真正呼叫 claude 的執行器。不經過 shell（claude 是 .exe）；非同步，不會卡住常駐程式。spawnFn 給測試替換。 */
+export function createClaudeRunner({ timeoutMs = 180_000, spawnFn = spawn } = {}) {
   return (cwd, prompt, opts = {}) => new Promise((resolve) => {
-    const child = spawn('claude', claudeArgs(opts), { cwd, env: childEnv(), windowsHide: true });
-    const chunks = [];
+    const child = spawnFn('claude', claudeArgs(opts), { cwd, env: childEnv(), windowsHide: true });
+    const out = [];
+    const err = [];
     const timer = setTimeout(() => child.kill(), timeoutMs);
-    child.stdout.on('data', (d) => chunks.push(d));
-    child.stderr.on('data', (d) => chunks.push(d));
-    child.on('error', (err) => {
+    child.stdout.on('data', (d) => out.push(d));
+    child.stderr.on('data', (d) => err.push(d));
+    child.on('error', (e) => {
       clearTimeout(timer);
-      resolve(`error: ${err.message}`);
+      resolve(`error: ${e.message}`);
     });
     child.on('close', () => {
       clearTimeout(timer);
-      resolve(Buffer.concat(chunks).toString('utf8'));
+      resolve(probeOutput(Buffer.concat(out).toString('utf8'), Buffer.concat(err).toString('utf8')));
     });
     child.stdin.end(prompt);
   });
@@ -187,5 +194,6 @@ export async function runProbe({ runner = createClaudeRunner(), claudeHome = def
     claudeVersion: await version(),
     ok: checks.every((c) => c.ok),
     checks,
+    rev: CONTRACTS_REV,
   };
 }

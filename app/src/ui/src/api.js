@@ -112,7 +112,7 @@
 // AgentInfo = { pid, version, startedAt, port, claudeVersion, paused,
 //               logonTask: { installed, state, launcher, lastRunAt },
 //               jobs: [{ id, label, schedule, enabled, nextRunAt, lastRunAt, lastResult: { ok, ms, note } }],
-//               probe: { at, claudeVersion, ok, checks: [{ id, label, ok, detail }] } }
+//               probe: { at, claudeVersion, ok, checks: [{ id, label, ok, detail }], rev } }
 
 const DEMO = typeof __DEMO__ !== 'undefined' && __DEMO__;
 // 展示模式才載入 demo.js；正式版建置時這段會被整個移除
